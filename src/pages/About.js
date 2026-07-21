@@ -2,10 +2,10 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 
 const TEAM = [
-  { name: 'Dr. Priya Sharma', role: 'CEO & Co-Founder', bio: 'Former AI researcher at Stanford. 10+ years in NLP and misinformation detection.', initials: 'PS', color: '#0ea5e9' },
-  { name: 'James Wu', role: 'CTO & Co-Founder', bio: 'Ex-Google engineer specializing in computer vision and deepfake detection systems.', initials: 'JW', color: '#6366f1' },
-  { name: 'Dr. Amir Hassan', role: 'Head of AI Research', bio: 'PhD from MIT. Pioneered several breakthroughs in fake media detection algorithms.', initials: 'AH', color: '#10b981' },
-  { name: 'Sofia Martinez', role: 'Head of Product', bio: 'Former product lead at Twitter Trust & Safety. Expert in content moderation at scale.', initials: 'SM', color: '#f59e0b' },
+  { name: 'Neha Chauhan', role: 'CEO & Co-Founder'},
+  { name: 'Arya Rai', role: 'CTO & Co-Founder'  },
+  { name: 'Amrita Singh', role: 'Head of AI Research' },
+ 
 ];
 
 const TIMELINE = [
