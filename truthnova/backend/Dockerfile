@@ -23,7 +23,8 @@ RUN pip install --upgrade pip && \
 
 COPY . .
 
-RUN mkdir -p /app/data /app/.cache/huggingface
+RUN mkdir -p /app/data /app/.cache/huggingface && \
+    chmod -R 777 /app/data /app/.cache
 
 EXPOSE 8000
 
