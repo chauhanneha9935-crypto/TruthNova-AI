@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+data/*.db
+data/*.sqlite
+.env
+.env.*
+models_checkpoints/
+*.log
+truthnova/frontend/node_modules/
+truthnova/frontend/build/
+.git/
