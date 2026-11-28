@@ -99,7 +99,7 @@ export default function Contact() {
               {[
                 { icon: '📧', title: 'Email Us', detail: 'hello@truthnova.ai', sub: 'We reply within 24 hours' },
                 { icon: '📞', title: 'Call Us', detail: '+1 (888) TRUTH-AI', sub: 'Mon–Fri, 9 AM – 6 PM PST' },
-                { icon: '📍', title: 'Office', detail: '548 Market St, San Francisco, CA 94104', sub: 'Headquarters' },
+                { icon: '📍', title: 'Office', detail: 'Gorakhpur, INDIA', sub: 'Headquarters' },
                 { icon: '💬', title: 'Live Chat', detail: 'Available in app for Pro users', sub: 'Avg response: 3 minutes' },
               ].map(c => (
                 <div key={c.title} className="glass-card" style={{ padding: '18px 22px', display: 'flex', gap: 16, alignItems: 'center' }}>

@@ -1,55 +1,77 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import ConfidenceMeter from '../components/ConfidenceMeter';
 import ScanAnimation from '../components/ScanAnimation';
 import { RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer } from 'recharts';
-
-const KNOWN_SOURCES = {
-  'reuters.com': { trust: 94, bias: 8, category: 'Wire Service', reputation: 'Excellent', founded: 1851, country: 'UK', fact_check: 'High accuracy', notes: 'One of the world\'s largest and most trusted news agencies.' },
-  'apnews.com': { trust: 95, bias: 6, category: 'Wire Service', reputation: 'Excellent', founded: 1846, country: 'USA', fact_check: 'High accuracy', notes: 'Associated Press, a not-for-profit news cooperative.' },
-  'bbc.com': { trust: 88, bias: 18, category: 'Public Broadcaster', reputation: 'Very Good', founded: 1922, country: 'UK', fact_check: 'Good accuracy', notes: 'British public broadcaster with global reach and strong editorial standards.' },
-  'cnn.com': { trust: 72, bias: 38, category: 'Cable News', reputation: 'Good', founded: 1980, country: 'USA', fact_check: 'Moderate accuracy', notes: 'Major US cable news network with liberal editorial lean.' },
-  'foxnews.com': { trust: 61, bias: 72, category: 'Cable News', reputation: 'Mixed', founded: 1996, country: 'USA', fact_check: 'Mixed accuracy', notes: 'Major US cable news with conservative editorial lean and some fact-check issues.' },
-  'theonion.com': { trust: 5, bias: 50, category: 'Satire', reputation: 'Satire Site', founded: 1988, country: 'USA', fact_check: 'Satire — not real news', notes: 'Well-known satire publication. Content is fictional and comedic.' },
-  'snopes.com': { trust: 90, bias: 14, category: 'Fact Checker', reputation: 'Excellent', founded: 1994, country: 'USA', fact_check: 'Dedicated fact-checker', notes: 'One of the oldest and most respected fact-checking websites.' },
-};
-
-function extractDomain(url) {
-  try {
-    const u = url.startsWith('http') ? url : 'https://' + url;
-    return new URL(u).hostname.replace('www.', '');
-  } catch { return url.replace('www.', '').split('/')[0].toLowerCase(); }
-}
-
-function generateResult(domain) {
-  if (KNOWN_SOURCES[domain]) return KNOWN_SOURCES[domain];
-  const trust = Math.round(30 + Math.random() * 55);
-  return { trust, bias: Math.round(20 + Math.random() * 60), category: 'Unknown', reputation: trust > 70 ? 'Moderate' : 'Low', founded: null, country: 'Unknown', fact_check: 'Not verified', notes: 'This source is not in our database. Results are estimated based on domain analysis.' };
-}
+import { analyzeSource } from '../utils/api';
+import { saveLocalScan } from '../utils/history';
 
 export default function SourceChecker() {
+  const location = useLocation();
   const [url, setUrl] = useState('');
   const [scanning, setScanning] = useState(false);
   const [result, setResult] = useState(null);
   const [domain, setDomain] = useState('');
+  const [error, setError] = useState(null);
 
-  const analyze = () => {
-    if (!url.trim()) return;
-    const d = extractDomain(url.trim());
-    setDomain(d);
+  useEffect(() => {
+    if (location.state?.prefill) {
+      setUrl(location.state.prefill);
+      setResult(null);
+      setError(null);
+    }
+  }, [location.state]);
+
+  const handleAnalyze = async () => {
+    if (!url.trim() || scanning) return;
     setScanning(true);
     setResult(null);
-    setTimeout(() => {
-      setResult(generateResult(d));
+    setError(null);
+
+    try {
+      const data = await analyzeSource(url.trim());
+      setDomain(data.domain || url.trim());
+      const formatted = {
+        trust: data.trust_score ?? 50,
+        bias: data.bias_score ?? 50,
+        category: data.category || 'General Media',
+        reputation: data.reputation || 'Unknown',
+        founded: data.founded || (data.in_database ? 'Registered Organization' : 'Independent Domain'),
+        country: data.country || 'Global / Web',
+        fact_check: data.fact_check || (data.in_database ? 'Verified in News Database' : 'Automated Algorithmic Assessment'),
+        notes: data.in_database
+          ? `Verified entry in TruthNova ${data.database_size || 105}+ domain index. Trust rating: ${data.trust_label}, political bias: ${data.bias_label}.`
+          : `Heuristic domain evaluation for ${data.domain}. Evaluated based on TLD integrity, brand-spoof checks, and naming syntax.`,
+        profile: data.credibility_profile || {},
+      };
+      setResult(formatted);
+
+      saveLocalScan({
+        id: data.id || `src-${Date.now()}`,
+        media_type: 'source',
+        target_label: data.domain || url.trim(),
+        prediction: data.prediction || (formatted.trust >= 70 ? 'REAL' : formatted.trust <= 40 ? 'FAKE' : 'UNCERTAIN'),
+        verdict: data.verdict || 'SOURCE CHECK',
+        confidence: data.confidence ?? formatted.trust,
+        fake_probability: data.fake_probability ?? (100 - formatted.trust),
+        real_probability: data.real_probability ?? formatted.trust,
+        created_at: data.timestamp || new Date().toISOString(),
+        payload: { ...data, ...formatted },
+      });
+    } catch (err) {
+      console.error('API analyzeSource error:', err);
+      setError(err?.response?.data?.detail || 'Unable to connect to source verification service.');
+    } finally {
       setScanning(false);
-    }, 2200);
+    }
   };
 
   const radarData = result ? [
     { subject: 'Trust Score', value: result.trust },
-    { subject: 'Accuracy', value: Math.max(10, result.trust - 5) },
-    { subject: 'Transparency', value: Math.round(result.trust * 0.85) },
-    { subject: 'Neutrality', value: Math.max(5, 100 - result.bias) },
-    { subject: 'Sourcing', value: Math.round(result.trust * 0.9) },
+    { subject: 'Accuracy', value: result.profile?.accuracy ?? Math.max(10, result.trust - 5) },
+    { subject: 'Transparency', value: result.profile?.transparency ?? Math.round(result.trust * 0.85) },
+    { subject: 'Neutrality', value: result.profile?.neutrality ?? Math.max(5, 100 - result.bias) },
+    { subject: 'Sourcing', value: result.profile?.sourcing ?? Math.round(result.trust * 0.9) },
   ] : [];
 
   const getTrustColor = (score) => score >= 80 ? '#10b981' : score >= 60 ? '#f59e0b' : '#ef4444';
@@ -61,17 +83,23 @@ export default function SourceChecker() {
         <div className="container">
           <div className="label-pill">🌐 Source Analysis</div>
           <h1>Source Credibility <span className="gradient-text">Checker</span></h1>
-          <p style={{ maxWidth: 520, margin: '16px auto 0' }}>Enter any news website URL to get a comprehensive trust score, bias rating, and reputation analysis.</p>
+          <p style={{ maxWidth: 540, margin: '16px auto 0' }}>
+            Enter any news website URL to get a trust score, bias rating, and brand-spoof check backed by 105+ verified journalistic records.
+          </p>
         </div>
       </div>
 
       <div className="section">
         <div className="container">
           <div className="grid-2" style={{ gap: 40, alignItems: 'start' }}>
-            {/* Input */}
             <div>
               <div className="card" style={{ padding: 32 }}>
                 <h3 style={{ marginBottom: 20 }}>🔗 Enter News Source URL</h3>
+                {error && (
+                  <div style={{ padding: '12px 16px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, color: '#ef4444', marginBottom: 16, fontSize: '0.88rem' }}>
+                    ⚠️ {error}
+                  </div>
+                )}
                 <div className="form-group">
                   <label>Website URL or Domain</label>
                   <input
@@ -80,20 +108,20 @@ export default function SourceChecker() {
                     placeholder="e.g. reuters.com or https://www.bbc.com"
                     value={url}
                     onChange={e => setUrl(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && analyze()}
+                    onKeyDown={e => e.key === 'Enter' && handleAnalyze()}
                   />
                 </div>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 20 }}>
-                  <button className="btn btn-primary" onClick={analyze} disabled={!url.trim() || scanning}>
+                  <button className="btn btn-primary" onClick={handleAnalyze} disabled={!url.trim() || scanning}>
                     {scanning ? '⏳ Analyzing...' : '🌐 Check Source'}
                   </button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => setUrl('')}>Clear</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => { setUrl(''); setResult(null); setError(null); }}>Clear</button>
                 </div>
                 <div style={{ borderTop: '1.5px solid var(--border)', paddingTop: 16 }}>
                   <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text3)', marginBottom: 10 }}>Try these examples:</div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    {['reuters.com', 'apnews.com', 'bbc.com', 'cnn.com', 'foxnews.com', 'theonion.com', 'snopes.com'].map(s => (
-                      <button key={s} onClick={() => setUrl(s)} style={{ padding: '4px 12px', borderRadius: 50, background: 'var(--bg2)', border: '1.5px solid var(--border)', fontSize: '0.78rem', cursor: 'pointer', fontFamily: 'var(--font-mono)', transition: 'all 0.2s' }}>
+                    {['reuters.com', 'apnews.com', 'bbc.com', 'snopes.com', 'theonion.com', 'infowars.com', 'reuters-breaking-alert.xyz'].map(s => (
+                      <button key={s} onClick={() => setUrl(s)} style={{ padding: '4px 12px', borderRadius: 50, background: 'var(--bg2)', border: '1.5px solid var(--border)', fontSize: '0.78rem', cursor: 'pointer', fontFamily: 'var(--font-mono)' }}>
                         {s}
                       </button>
                     ))}
@@ -101,14 +129,13 @@ export default function SourceChecker() {
                 </div>
               </div>
 
-              {scanning && <ScanAnimation active label="Analyzing source credibility..." />}
+              {scanning && <ScanAnimation active label="Cross-referencing domain registry and fact-check records..." />}
 
-              {/* Info cards */}
               <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
                 {[
                   { icon: '📊', title: 'Trust Score', desc: 'Based on historical accuracy, editorial standards, and peer reviews.' },
                   { icon: '⚖️', title: 'Bias Rating', desc: 'Political and ideological lean analysis across spectrum.' },
-                  { icon: '🔍', title: 'Fact-Check History', desc: 'Track record verified against major fact-checking databases.' },
+                  { icon: '🔍', title: 'Brand-Spoof Protection', desc: 'Flags suspicious TLDs and hyphenated fake lookalike news sites.' },
                 ].map(c => (
                   <div key={c.title} className="glass-card" style={{ padding: '14px 18px', display: 'flex', gap: 14, alignItems: 'center' }}>
                     <span style={{ fontSize: '1.4rem' }}>{c.icon}</span>
@@ -121,7 +148,6 @@ export default function SourceChecker() {
               </div>
             </div>
 
-            {/* Results */}
             <div>
               {!result && !scanning && (
                 <div className="card" style={{ textAlign: 'center', padding: 56 }}>
@@ -133,7 +159,6 @@ export default function SourceChecker() {
 
               {result && !scanning && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                  {/* Header */}
                   <div className="card" style={{ padding: 28 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
                       <div style={{ width: 56, height: 56, borderRadius: 14, background: 'linear-gradient(135deg,#0ea5e9,#6366f1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem' }}>🌐</div>
@@ -149,7 +174,6 @@ export default function SourceChecker() {
                     <p style={{ fontSize: '0.86rem', lineHeight: 1.7, marginBottom: 0 }}>{result.notes}</p>
                   </div>
 
-                  {/* Scores */}
                   <div className="card" style={{ padding: 24 }}>
                     <h4 style={{ marginBottom: 20 }}>Credibility Scores</h4>
                     <div style={{ display: 'flex', justifyContent: 'space-around' }}>
@@ -158,7 +182,6 @@ export default function SourceChecker() {
                     </div>
                   </div>
 
-                  {/* Radar */}
                   <div className="card" style={{ padding: 24 }}>
                     <h4 style={{ marginBottom: 16 }}>Credibility Profile</h4>
                     <ResponsiveContainer width="100%" height={220}>
@@ -170,7 +193,6 @@ export default function SourceChecker() {
                     </ResponsiveContainer>
                   </div>
 
-                  {/* Details */}
                   <div className="card" style={{ padding: 24 }}>
                     <h4 style={{ marginBottom: 14 }}>📋 Source Details</h4>
                     <div className="table-wrap">
@@ -181,7 +203,7 @@ export default function SourceChecker() {
                             ['Category', result.category],
                             ['Reputation', result.reputation],
                             ['Country', result.country],
-                            ['Founded', result.founded || 'Unknown'],
+                            ['Founded', result.founded],
                             ['Fact-Check Record', result.fact_check],
                           ].map(([k, v]) => (
                             <tr key={k}>
@@ -191,26 +213,6 @@ export default function SourceChecker() {
                           ))}
                         </tbody>
                       </table>
-                    </div>
-                  </div>
-
-                  {/* Bias meter */}
-                  <div className="card" style={{ padding: 24 }}>
-                    <h4 style={{ marginBottom: 16 }}>⚖️ Political Bias Spectrum</h4>
-                    <div style={{ position: 'relative', height: 32, borderRadius: 50, background: 'linear-gradient(90deg,#3b82f6,#8b5cf6,#ec4899,#f97316,#ef4444)', marginBottom: 10 }}>
-                      <div style={{
-                        position: 'absolute', top: '50%', left: `${result.bias}%`,
-                        transform: 'translate(-50%,-50%)',
-                        width: 24, height: 24, borderRadius: '50%',
-                        background: 'white', border: '3px solid #0f172a',
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
-                        transition: 'left 1s cubic-bezier(0.4,0,0.2,1)'
-                      }} />
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>
-                      <span>← Far Left</span>
-                      <span>Center</span>
-                      <span>Far Right →</span>
                     </div>
                   </div>
                 </div>

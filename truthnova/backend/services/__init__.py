@@ -1,0 +1,1 @@
+# TruthNova AI Detection Services

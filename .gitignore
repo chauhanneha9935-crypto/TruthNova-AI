@@ -1,3 +1,32 @@
+# Dependencies
 node_modules/
+**/node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Build & Runtime Artifacts
+build/
+**/build/
 dist/
+**/dist/
+*.db
+*.sqlite
+*.sqlite3
+truthnova/backend/data/
 .env
+.env.*
+
+# Model Checkpoints
+models_checkpoints/
+*.pt
+*.pth
+*.bin
+*.safetensors
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log

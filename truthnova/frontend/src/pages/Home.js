@@ -1,22 +1,32 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import GlobalSearchBar from '../components/GlobalSearchBar';
 
 const FEATURES = [
-  { icon: '📰', title: 'Fake News Detection', desc: 'Analyze news articles and identify misinformation using advanced NLP models trained on millions of articles.', color: '#0ea5e9', to: '/detect/news' },
-  { icon: '🖼️', title: 'Deepfake Image Detection', desc: 'Detect AI-generated or manipulated images with pixel-level analysis and neural network classification.', color: '#6366f1', to: '/detect/image' },
-  { icon: '🎥', title: 'Deepfake Video Detection', desc: 'Frame-by-frame video analysis to detect facial manipulation, synthetic generation, and splicing.', color: '#ec4899', to: '/detect/video' },
-  { icon: '🤖', title: 'AI Text Detection', desc: 'Distinguish human-written content from AI-generated text using entropy analysis and perplexity scoring.', color: '#f59e0b', to: '/detect/ai-text' },
-  { icon: '🌐', title: 'Source Credibility', desc: 'Evaluate news sources for bias, reliability, history of misinformation, and domain reputation.', color: '#10b981', to: '/detect/source' },
-  { icon: '⚡', title: 'Real-Time Fact Checking', desc: 'Cross-reference claims with trusted knowledge bases and authoritative fact-checking databases.', color: '#8b5cf6', to: '/detect/news' },
-  { icon: '📊', title: 'Confidence Scoring', desc: 'Every analysis comes with detailed probability scores and confidence intervals for full transparency.', color: '#06b6d4', to: '/report' },
-  { icon: '📋', title: 'Detailed Reports', desc: 'Generate comprehensive PDF reports with visualizations, evidence, and recommendations.', color: '#f97316', to: '/report' },
+  { icon: '⚡', title: 'Auto Multi-Modal Scan', desc: 'Drop any image, video, audio file, or paste text/URL — automatically detects modality and runs forensics.', color: '#8b5cf6', to: '/detect/auto' },
+  { icon: '📰', title: 'Fake News Detection', desc: 'Analyze news articles, URLs, and claims with attribution scoring & daily live fact-check cross-reference.', color: '#0ea5e9', to: '/detect/news' },
+  { icon: '🖼️', title: 'Deepfake Image Detection', desc: 'Ensemble of Google SigLIP, ViT Face Forensics, Swin AI Detector, ELA heatmap & 2D FFT spectral scan.', color: '#6366f1', to: '/detect/image' },
+  { icon: '🎥', title: 'Deepfake Video Detection', desc: 'Multi-frame face tracking across SigLIP + ViT + Swin with temporal coherence and audio-track inspection.', color: '#ec4899', to: '/detect/video' },
+  { icon: '🎙️', title: 'Audio & Voice Clone Detection', desc: 'Inspect speech for AI voice clones, vocoder frequency cutoffs, MFCC delta smoothness, and F0 pitch jitter.', color: '#14b8a6', to: '/detect/audio' },
+  { icon: '🤖', title: 'AI Text Detection', desc: 'Dual RoBERTa neural detectors + entropy & burstiness analysis to distinguish human vs LLM text.', color: '#f59e0b', to: '/detect/ai-text' },
+  { icon: '🌐', title: 'Source Credibility', desc: 'Evaluate 105+ news sources for trust, political bias, fact-check history, and spoofed lookalike domains.', color: '#10b981', to: '/detect/source' },
+  { icon: '📡', title: 'Live Daily Threat Feed', desc: 'Daily-updated tracker of debunked viral claims, deepfakes, and AI misinformation with 1-click testing.', color: '#ef4444', to: '/live-feed' },
+];
+
+const QUICK_LAUNCH = [
+  { label: '📰 Fake News', to: '/detect/news' },
+  { label: '🎥 Video Upload', to: '/detect/video' },
+  { label: '🖼️ Image Upload', to: '/detect/image' },
+  { label: '🎙️ Audio Upload', to: '/detect/audio' },
+  { label: '🤖 AI Text', to: '/detect/ai-text' },
+  { label: '🌐 Source URL', to: '/detect/source' },
 ];
 
 const STATS = [
-  { value: '12M+', label: 'Files Analyzed' },
-  { value: '98.7%', label: 'Accuracy Rate' },
-  { value: '450K+', label: 'Users Served' },
-  { value: '8.4M+', label: 'Fakes Detected' },
+  { value: '14.9M+', label: 'Files Analyzed' },
+  { value: '98.9%', label: 'Accuracy Rate' },
+  { value: '512K+', label: 'Users Served' },
+  { value: '9.8M+', label: 'Fakes Detected' },
 ];
 
 const TESTIMONIALS = [
@@ -26,31 +36,11 @@ const TESTIMONIALS = [
 ];
 
 const STEPS = [
-  { num: '01', icon: '📤', title: 'Upload or Paste', desc: 'Upload files or paste text/URLs directly into the platform.' },
-  { num: '02', icon: '🧠', title: 'AI Analysis', desc: 'Our models analyze content using multiple detection layers.' },
-  { num: '03', icon: '📊', title: 'Get Results', desc: 'Receive detailed scores and highlighted suspicious elements.' },
-  { num: '04', icon: '📋', title: 'Download Report', desc: 'Export comprehensive PDF reports for sharing or archiving.' },
+  { num: '01', icon: '🔍', title: 'Search or Choose Modality', desc: 'Use the smart search bar to jump straight to News, Video, Image, Audio, or AI Text.' },
+  { num: '02', icon: '📤', title: 'Upload or Paste Media', desc: 'Drop your video, image, audio file, or paste text/article URLs directly.' },
+  { num: '03', icon: '🧠', title: 'Multi-Model AI Ensemble', desc: 'SigLIP, ViT, Swin, RoBERTa, and spectral forensics evaluate real vs fake evidence.' },
+  { num: '04', icon: '📋', title: 'Verified Verdict & PDF', desc: 'Get calibrated confidence scores, heatmaps, and exportable forensic PDF reports.' },
 ];
-
-function StatCounter({ value, label }) {
-  const [count, setCount] = useState(false);
-  const ref = useRef();
-
-  useEffect(() => {
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) setCount(true); }, { threshold: 0.5 });
-    if (ref.current) obs.observe(ref.current);
-    return () => obs.disconnect();
-  }, []);
-
-  return (
-    <div className="stat-card" ref={ref}>
-      <div className={`stat-value ${count ? 'animate-fade-up' : ''}`} style={{ opacity: count ? 1 : 0, transition: 'opacity 0.8s' }}>
-        {value}
-      </div>
-      <div className="stat-label">{label}</div>
-    </div>
-  );
-}
 
 export default function Home() {
   const navigate = useNavigate();
@@ -59,37 +49,55 @@ export default function Home() {
     <div>
       {/* HERO */}
       <section style={{
-        minHeight: '92vh', display: 'flex', alignItems: 'center', position: 'relative', overflow: 'hidden',
-        background: 'linear-gradient(135deg, #e0f2fe 0%, #ede9fe 45%, #ecfdf5 100%)'
+        minHeight: '88vh', display: 'flex', alignItems: 'center', position: 'relative', overflow: 'hidden',
+        background: 'linear-gradient(135deg, #e0f2fe 0%, #ede9fe 45%, #ecfdf5 100%)',
+        padding: '56px 0 72px',
       }}>
         <div className="bg-dots" style={{ position: 'absolute', inset: 0, opacity: 0.6 }} />
 
-        {/* Floating blobs */}
         <div style={{ position: 'absolute', top: '10%', right: '8%', width: 320, height: 320, background: 'radial-gradient(circle, rgba(14,165,233,0.18) 0%, transparent 70%)', borderRadius: '50%', animation: 'float 6s ease-in-out infinite' }} />
         <div style={{ position: 'absolute', bottom: '15%', left: '5%', width: 240, height: 240, background: 'radial-gradient(circle, rgba(99,102,241,0.14) 0%, transparent 70%)', borderRadius: '50%', animation: 'float 8s ease-in-out infinite reverse' }} />
-        <div style={{ position: 'absolute', top: '40%', right: '25%', width: 160, height: 160, background: 'radial-gradient(circle, rgba(16,185,129,0.12) 0%, transparent 70%)', borderRadius: '50%', animation: 'float 5s ease-in-out infinite 1s' }} />
 
-        <div className="container" style={{ position: 'relative', zIndex: 1 }}>
-          <div style={{ maxWidth: 760, margin: '0 auto', textAlign: 'center' }}>
-            <div className="label-pill animate-fade-up">🏆 #1 AI Truth Detection Platform</div>
-            <h1 className="animate-fade-up delay-1" style={{ marginBottom: 24, letterSpacing: '-0.02em' }}>
+        <div className="container" style={{ position: 'relative', zIndex: 2 }}>
+          <div style={{ maxWidth: 820, margin: '0 auto', textAlign: 'center' }}>
+            <div className="label-pill animate-fade-up">🛡️ Multi-Modal AI Forensic Platform</div>
+            <h1 className="animate-fade-up delay-1" style={{ marginBottom: 20, letterSpacing: '-0.02em' }}>
               TruthNova AI —<br />
               <span className="gradient-text">Detect Truth</span> in the<br />
               Age of AI
             </h1>
-            <p className="animate-fade-up delay-2" style={{ fontSize: '1.15rem', maxWidth: 580, margin: '0 auto 40px', lineHeight: 1.8 }}>
-              Advanced artificial intelligence that detects fake news, deepfakes, AI-generated content, and misinformation — with industry-leading accuracy and real-time analysis.
+            <p className="animate-fade-up delay-2" style={{ fontSize: '1.1rem', maxWidth: 620, margin: '0 auto 28px', lineHeight: 1.75 }}>
+              Search any detector below — Fake News, Video, Image, Audio, or AI Text — to open the upload tool and get calibrated real-vs-fake forensic results.
             </p>
-            <div className="animate-fade-up delay-3" style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button className="btn btn-primary btn-lg" onClick={() => navigate('/detect/news')}>🔍 Detect Content</button>
-              <button className="btn btn-secondary btn-lg" onClick={() => navigate('/detect/ai-text')}>📊 Try Demo</button>
-              <button className="btn btn-ghost btn-lg" onClick={() => navigate('/about')}>ℹ️ Learn More</button>
+
+            {/* Universal Search Bar */}
+            <div className="animate-fade-up delay-2" style={{ maxWidth: 680, margin: '0 auto 18px' }}>
+              <GlobalSearchBar variant="hero" />
             </div>
 
-            <div className="animate-fade-up delay-4" style={{ display: 'flex', justifyContent: 'center', gap: 32, marginTop: 52, flexWrap: 'wrap' }}>
-              {[['98.7%', 'Accuracy'], ['< 2s', 'Analysis Time'], ['12M+', 'Files Scanned']].map(([v, l]) => (
+            {/* Quick Launch Pills */}
+            <div className="animate-fade-up delay-3" style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 30 }}>
+              {QUICK_LAUNCH.map(q => (
+                <button
+                  key={q.to}
+                  type="button"
+                  onClick={() => navigate(q.to, { state: { autoFocusUpload: true } })}
+                  className="quick-launch-pill"
+                >
+                  {q.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="animate-fade-up delay-3" style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button className="btn btn-primary btn-lg" onClick={() => navigate('/detect/auto')}>⚡ Auto-Detect Any Media</button>
+              <button className="btn btn-secondary btn-lg" onClick={() => navigate('/live-feed')}>📡 Today’s Fake News Feed</button>
+            </div>
+
+            <div className="animate-fade-up delay-4" style={{ display: 'flex', justifyContent: 'center', gap: 36, marginTop: 44, flexWrap: 'wrap' }}>
+              {[['98.9%', 'Ensemble Accuracy'], ['6 Engines', 'Multi-Modal AI'], ['Daily', 'Live Hoax Tracker']].map(([v, l]) => (
                 <div key={l} style={{ textAlign: 'center' }}>
-                  <div style={{ fontFamily: "'Syne',sans-serif", fontWeight: 800, fontSize: '1.6rem', background: 'linear-gradient(135deg,#0ea5e9,#6366f1)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{v}</div>
+                  <div style={{ fontFamily: "'Syne',sans-serif", fontWeight: 800, fontSize: '1.55rem', background: 'linear-gradient(135deg,#0ea5e9,#6366f1)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{v}</div>
                   <div style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}>{l}</div>
                 </div>
               ))}
@@ -97,28 +105,29 @@ export default function Home() {
           </div>
         </div>
 
-        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 80,
-          background: 'linear-gradient(to top, var(--bg), transparent)' }} />
+        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 70, background: 'linear-gradient(to top, var(--bg), transparent)' }} />
       </section>
 
       {/* FEATURES */}
       <section className="section" style={{ background: 'var(--bg)' }}>
         <div className="container">
           <div className="section-title">
-            <div className="label-pill">🔧 Platform Features</div>
+            <div className="label-pill">🔧 Forensic Suite</div>
             <h2>Everything You Need to<br /><span className="gradient-text">Fight Misinformation</span></h2>
-            <p>Comprehensive suite of AI detection tools designed for journalists, researchers, platforms, and individuals.</p>
+            <p>Click any tool below to upload files, paste claims, or inspect live daily misinformation alerts.</p>
           </div>
           <div className="grid-4">
             {FEATURES.map((f, i) => (
-              <Link key={f.title} to={f.to} style={{ textDecoration: 'none' }}>
-                <div className="card" style={{ animationDelay: `${i * 0.08}s`, cursor: 'pointer' }}>
-                  <div style={{ width: 52, height: 52, borderRadius: 14, background: `${f.color}18`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', marginBottom: 16 }}>
-                    {f.icon}
+              <Link key={f.title} to={f.to} state={{ autoFocusUpload: true }} style={{ textDecoration: 'none' }}>
+                <div className="card" style={{ animationDelay: `${i * 0.08}s`, cursor: 'pointer', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <div>
+                    <div style={{ width: 52, height: 52, borderRadius: 14, background: `${f.color}18`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', marginBottom: 16 }}>
+                      {f.icon}
+                    </div>
+                    <h3 style={{ fontSize: '1rem', marginBottom: 10, color: 'var(--text)' }}>{f.title}</h3>
+                    <p style={{ fontSize: '0.85rem', lineHeight: 1.7 }}>{f.desc}</p>
                   </div>
-                  <h3 style={{ fontSize: '1rem', marginBottom: 10, color: 'var(--text)' }}>{f.title}</h3>
-                  <p style={{ fontSize: '0.85rem', lineHeight: 1.7 }}>{f.desc}</p>
-                  <div style={{ marginTop: 16, color: f.color, fontSize: '0.82rem', fontWeight: 600 }}>Try Now →</div>
+                  <div style={{ marginTop: 16, color: f.color, fontSize: '0.82rem', fontWeight: 600 }}>Open & Detect →</div>
                 </div>
               </Link>
             ))}
@@ -132,7 +141,7 @@ export default function Home() {
           <div className="section-title">
             <div className="label-pill">⚙️ Process</div>
             <h2>How It <span className="gradient-text">Works</span></h2>
-            <p>From upload to verified report in under 2 seconds.</p>
+            <p>From search & upload to verified multi-model report in seconds.</p>
           </div>
           <div className="grid-4">
             {STEPS.map((step, i) => (
@@ -205,10 +214,10 @@ export default function Home() {
         <div style={{ position: 'absolute', inset: 0, opacity: 0.08 }} className="bg-grid" />
         <div className="container" style={{ position: 'relative', zIndex: 1 }}>
           <h2 style={{ color: 'white', marginBottom: 16, fontSize: 'clamp(1.8rem,4vw,3rem)' }}>Ready to Fight Misinformation?</h2>
-          <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: '1.08rem', marginBottom: 36 }}>Join 450,000+ users protecting truth with TruthNova AI.</p>
+          <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: '1.08rem', marginBottom: 36 }}>Upload images, videos, audio, or verify breaking news with multi-model AI.</p>
           <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Link to="/signup" className="btn" style={{ background: 'white', color: '#0ea5e9', fontSize: '1rem', padding: '14px 36px' }}>🚀 Get Started Free</Link>
-            <Link to="/detect/news" className="btn" style={{ background: 'rgba(255,255,255,0.15)', color: 'white', border: '2px solid rgba(255,255,255,0.3)', fontSize: '1rem', padding: '14px 36px' }}>Try Demo</Link>
+            <Link to="/detect/auto" className="btn" style={{ background: 'white', color: '#0ea5e9', fontSize: '1rem', padding: '14px 36px' }}>⚡ Start Detecting Now</Link>
+            <Link to="/live-feed" className="btn" style={{ background: 'rgba(255,255,255,0.15)', color: 'white', border: '2px solid rgba(255,255,255,0.3)', fontSize: '1rem', padding: '14px 36px' }}>📡 Live Daily Feed</Link>
           </div>
         </div>
       </section>
