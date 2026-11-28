@@ -1,3 +1,13 @@
+---
+title: TruthNova AI Backend
+emoji: 🛡️
+colorFrom: blue
+colorTo: indigo
+sdk: docker
+app_port: 8000
+pinned: false
+---
+
 # 🛡️ TruthNova AI Backend — Multi-Modal Detection Engine
 
 Production-grade AI backend powered by FastAPI, PyTorch, Transformers, OpenCV, and SciPy for detecting fake news, AI-generated text, image deepfakes, and video manipulations with high accuracy.
